@@ -1,0 +1,4 @@
+gnb_id,latency_ms,note,packet_loss_pct,slice_type,sst,throughput_mbps,timestamp,ue_id
+gnb-1,,interface absente (UE déconnecté ?),100.0,eMBB,1,0.0,2026-11-30T14:44:31.715453+00:00,imsi-999700000000001
+gnb-1,,interface absente (UE déconnecté ?),100.0,URLLC,2,0.0,2026-11-30T14:44:31.715473+00:00,imsi-999700000000002
+gnb-2,,interface absente (UE déconnecté ?),100.0,mMTC,3,0.0,2026-11-30T14:44:31.715482+00:00,imsi-999700000000003

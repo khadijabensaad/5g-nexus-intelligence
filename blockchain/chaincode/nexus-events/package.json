@@ -1,0 +1,12 @@
+{
+  "name": "nexus-events",
+  "version": "1.0.0",
+  "description": "Chaincode 5G Nexus : empreintes SHA-256 des événements réseau (Atelier 21)",
+  "main": "index.js",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "fabric-chaincode-node start" },
+  "dependencies": {
+    "fabric-contract-api": "^2.5.4",
+    "fabric-shim": "^2.5.4"
+  }
+}

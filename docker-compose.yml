@@ -1,0 +1,14 @@
+# docker compose up -d --build   ->  http://<IP-VM>:8000
+services:
+  nexus:
+    build: { context: ., dockerfile: deploy/docker/Dockerfile }
+    ports: ["8000:8000"]
+    env_file: [backend/.env.example]
+    environment:
+      NEXUS_DATA_SOURCE: ${NEXUS_DATA_SOURCE:-synthetic_demo}
+    volumes:
+      - nexus_state:/app/state
+      - ./backend/artifacts:/app/backend/artifacts
+    restart: unless-stopped
+volumes:
+  nexus_state:

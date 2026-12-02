@@ -1,0 +1,101 @@
+{
+  "workshop": "A25",
+  "model_name": "anomaly_type_random_forest",
+  "model_version": "1.0.0",
+  "trained_at": "2026-11-30T14:56:55.607948+00:00",
+  "dataset_provenance": "synthetic_demo",
+  "data_nature": "synthetic",
+  "expected_columns": [
+    "latency_ms",
+    "jitter_ms",
+    "packet_loss_pct",
+    "log_throughput",
+    "throughput_ratio",
+    "latency_ratio",
+    "cpu_pct",
+    "mem_pct",
+    "slice_type"
+  ],
+  "metrics": {
+    "precision": 0.9551,
+    "recall": 0.9556,
+    "f1": 0.9553,
+    "false_positive_rate": 0.0031,
+    "detection_rate": 0.9556,
+    "confusion_matrix": [
+      [
+        25741,
+        80
+      ],
+      [
+        79,
+        1700
+      ]
+    ],
+    "support_pos": 1779,
+    "support_neg": 25821,
+    "roc_auc": 0.9949,
+    "train_time_s": 13.59
+  },
+  "schema_version": "1.0.0",
+  "sklearn_version": "1.9.1",
+  "numpy_version": "2.5.3",
+  "classes": [
+    "ddos_flood",
+    "latency_spike",
+    "none",
+    "packet_loss_burst",
+    "signal_drop",
+    "upf_overload"
+  ],
+  "per_class": {
+    "ddos_flood": {
+      "precision": 1.0,
+      "recall": 0.8459,
+      "f1-score": 0.9165,
+      "support": 292.0
+    },
+    "latency_spike": {
+      "precision": 1.0,
+      "recall": 0.9551,
+      "f1-score": 0.977,
+      "support": 89.0
+    },
+    "none": {
+      "precision": 0.9969,
+      "recall": 0.9969,
+      "f1-score": 0.9969,
+      "support": 25821.0
+    },
+    "packet_loss_burst": {
+      "precision": 0.9543,
+      "recall": 0.994,
+      "f1-score": 0.9738,
+      "support": 336.0
+    },
+    "signal_drop": {
+      "precision": 0.2632,
+      "recall": 0.4717,
+      "f1-score": 0.3378,
+      "support": 53.0
+    },
+    "upf_overload": {
+      "precision": 1.0,
+      "recall": 0.9941,
+      "f1-score": 0.997,
+      "support": 1009.0
+    },
+    "macro avg": {
+      "precision": 0.8691,
+      "recall": 0.8763,
+      "f1-score": 0.8665,
+      "support": 27600.0
+    },
+    "weighted avg": {
+      "precision": 0.9952,
+      "recall": 0.994,
+      "f1-score": 0.9945,
+      "support": 27600.0
+    }
+  }
+}

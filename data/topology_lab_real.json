@@ -1,0 +1,24 @@
+{
+  "name": "Lab ISI — Open5GS / UERANSIM",
+  "frequency_ghz": 3.5,
+  "core": {
+    "id": "core-5gc",
+    "label": "Open5GS 5GC",
+    "position": [325.0, 120.0],
+    "nfs": ["AMF", "SMF", "UPF", "NRF", "AUSF", "UDM", "PCF", "NSSF"],
+    "host": "VM1",
+    "ip": "192.168.163.129",
+    "upf_gateway": "10.45.0.1"
+  },
+  "gnbs": [
+    {"id": "gnb-1", "label": "gNB UERANSIM", "position": [325.0, 420.0], "tx_power_dbm": 43.0,
+     "capacity_mbps": 400.0, "host": "VM2", "ip": "192.168.163.128"}
+  ],
+  "slices": [
+    {"slice_type": "eMBB", "sst": 1, "sd": "000001"},
+    {"slice_type": "URLLC", "sst": 2, "sd": "000002"},
+    {"slice_type": "mMTC", "sst": 3, "sd": "000003"}
+  ],
+  "area": {"xmin": -100.0, "xmax": 750.0, "ymin": -50.0, "ymax": 700.0},
+  "_comment": "Topologie du laboratoire (rapport partie 1). Ajouter un gNB par instance nr-gnb ; les gNB vus dans les mesures mais absents ici sont ajoutés automatiquement."
+}

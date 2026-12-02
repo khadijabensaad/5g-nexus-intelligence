@@ -1,0 +1,40 @@
+{
+  "backend_url": "http://192.168.163.1:8000",
+  "token": "",
+  "interval_s": 5,
+  "scenario_id": "lab_test_1",
+  "dn_target": "10.45.0.1",
+  "ping_count": 5,
+  "iperf_server": "10.45.0.1",
+  "iperf_port": 5201,
+  "iperf_duration_s": 2,
+  "save_csv": "real_network_metrics.csv",
+  "ues": [
+    {
+      "ue_id": "imsi-999700000000001",
+      "imsi": "999700000000001",
+      "interface": "uesimtun0",
+      "slice_type": "eMBB",
+      "sst": 1,
+      "gnb_id": "gnb-1",
+      "target_mbps": 20
+    }
+  ],
+  "logs": {
+    "ue": [
+      "/home/ubuntu/ueransim-logs/ue.log"
+    ],
+    "gnb": [
+      "/home/ubuntu/ueransim-logs/gnb1.log",
+      "/home/ubuntu/ueransim-logs/gnb2.log"
+    ],
+    "amf": "/var/log/open5gs/amf.log",
+    "smf": "/var/log/open5gs/smf.log"
+  },
+  "core_processes": [
+    "open5gs-amfd",
+    "open5gs-smfd",
+    "open5gs-upfd"
+  ],
+  "_comment": "backend_url = IP de la machine qui exécute 5G Nexus (Windows hôte ou VM). Lab : VM1 Open5GS 192.168.163.129, VM2 UERANSIM 192.168.163.128, UE 10.45.0.2, UPF 10.45.0.1"
+}

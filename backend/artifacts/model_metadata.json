@@ -1,0 +1,58 @@
+{
+  "generated_at": "2026-11-30T14:56:57.575014+00:00",
+  "data_source": "synthetic_demo",
+  "sklearn_version": "1.9.1",
+  "summary": {
+    "handover": {
+      "precision": 0.5537,
+      "recall": 0.6249,
+      "f1": 0.5872,
+      "false_positive_rate": 0.0296,
+      "detection_rate": 0.6249,
+      "confusion_matrix": [
+        [
+          25192,
+          768
+        ],
+        [
+          572,
+          953
+        ]
+      ],
+      "support_pos": 1525,
+      "support_neg": 25960,
+      "roc_auc": 0.9589,
+      "threshold": 0.8903,
+      "train_time_s": 0.16
+    },
+    "anomaly": {
+      "precision": 0.5909,
+      "recall": 0.7909,
+      "f1": 0.6764,
+      "false_positive_rate": 0.0377,
+      "detection_rate": 0.7909,
+      "confusion_matrix": [
+        [
+          24847,
+          974
+        ],
+        [
+          372,
+          1407
+        ]
+      ],
+      "support_pos": 1779,
+      "support_neg": 25821,
+      "roc_auc": 0.9629,
+      "threshold": 0.0753,
+      "train_time_s": 1.37
+    },
+    "demand": {
+      "mae": 15.0265,
+      "rmse": 42.3658,
+      "r2": 0.9706,
+      "mape_pct": 8.12,
+      "train_time_s": 1.11
+    }
+  }
+}

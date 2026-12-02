@@ -1,0 +1,65 @@
+{
+  "workshop": "A26",
+  "model_name": "slice_demand_random_forest",
+  "model_version": "1.0.0",
+  "trained_at": "2026-11-30T14:56:57.512453+00:00",
+  "dataset_provenance": "synthetic_demo",
+  "data_nature": "synthetic",
+  "expected_columns": [
+    "lag1",
+    "lag2",
+    "lag3",
+    "lag4",
+    "lag5",
+    "lag6",
+    "roll_mean",
+    "roll_std",
+    "n_ue",
+    "trend",
+    "slice_type"
+  ],
+  "metrics": {
+    "mae": 15.0265,
+    "rmse": 42.3658,
+    "r2": 0.9706,
+    "mape_pct": 8.12,
+    "train_time_s": 1.11
+  },
+  "schema_version": "1.0.0",
+  "sklearn_version": "1.9.1",
+  "numpy_version": "2.5.3",
+  "target": "demande moyenne de la slice à t+6 fenêtres de 5 s (Mbps)",
+  "horizon_windows": 6,
+  "comparison": {
+    "baseline_persistence(lag1)": {
+      "mae": 17.6849,
+      "rmse": 41.2448,
+      "r2": 0.9721,
+      "mape_pct": 9.47
+    },
+    "linear_regression": {
+      "mae": 14.1793,
+      "rmse": 33.9034,
+      "r2": 0.9811,
+      "mape_pct": 61.79,
+      "train_time_s": 0.02
+    },
+    "random_forest": {
+      "mae": 15.0265,
+      "rmse": 42.3658,
+      "r2": 0.9706,
+      "mape_pct": 8.12,
+      "train_time_s": 1.11
+    },
+    "hist_gradient_boosting": {
+      "mae": 17.9788,
+      "rmse": 49.7756,
+      "r2": 0.9594,
+      "mape_pct": 9.42,
+      "train_time_s": 0.54
+    }
+  },
+  "split": "chronologique (75% / 25%) par série",
+  "n_train": 1548,
+  "n_test": 513
+}

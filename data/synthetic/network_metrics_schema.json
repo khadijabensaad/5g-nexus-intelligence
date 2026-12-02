@@ -1,0 +1,328 @@
+{
+  "schema_version": "1.0.0",
+  "sources": [
+    "synthetic_demo",
+    "kaggle_public",
+    "generated_ai",
+    "real_5g"
+  ],
+  "slices": {
+    "eMBB": {
+      "sst": 1,
+      "sd": "000001",
+      "five_qi": 9,
+      "target_latency_ms": 20.0,
+      "target_throughput_mbps": 50.0,
+      "max_loss_pct": 1.0,
+      "priority": 2
+    },
+    "URLLC": {
+      "sst": 2,
+      "sd": "000002",
+      "five_qi": 82,
+      "target_latency_ms": 5.0,
+      "target_throughput_mbps": 5.0,
+      "max_loss_pct": 0.01,
+      "priority": 3
+    },
+    "mMTC": {
+      "sst": 3,
+      "sd": "000003",
+      "five_qi": 79,
+      "target_latency_ms": 100.0,
+      "target_throughput_mbps": 0.2,
+      "max_loss_pct": 2.0,
+      "priority": 1
+    }
+  },
+  "anomaly_types": [
+    "none",
+    "ddos_flood",
+    "latency_spike",
+    "signal_drop",
+    "upf_overload",
+    "packet_loss_burst"
+  ],
+  "columns": [
+    {
+      "name": "timestamp",
+      "dtype": "datetime",
+      "unit": "ISO-8601",
+      "description": "Horodatage de la mesure (UTC)",
+      "min": null,
+      "max": null,
+      "required": true,
+      "real_5g_origin": "horloge du collecteur"
+    },
+    {
+      "name": "source",
+      "dtype": "str",
+      "unit": "-",
+      "description": "Provenance : synthetic_demo / kaggle_public / generated_ai / real_5g",
+      "min": null,
+      "max": null,
+      "required": true,
+      "real_5g_origin": "fixé à real_5g par le collecteur"
+    },
+    {
+      "name": "scenario_id",
+      "dtype": "str",
+      "unit": "-",
+      "description": "Identifiant d'épisode/scénario",
+      "min": null,
+      "max": null,
+      "required": false,
+      "real_5g_origin": "nom du test lancé par l'équipe B"
+    },
+    {
+      "name": "ue_id",
+      "dtype": "str",
+      "unit": "-",
+      "description": "Identifiant UE (ex: ue-001)",
+      "min": null,
+      "max": null,
+      "required": true,
+      "real_5g_origin": "IMSI UERANSIM"
+    },
+    {
+      "name": "imsi",
+      "dtype": "str",
+      "unit": "-",
+      "description": "IMSI",
+      "min": null,
+      "max": null,
+      "required": false,
+      "real_5g_origin": "config UE UERANSIM (supi)"
+    },
+    {
+      "name": "gnb_id",
+      "dtype": "str",
+      "unit": "-",
+      "description": "gNodeB serveur",
+      "min": null,
+      "max": null,
+      "required": true,
+      "real_5g_origin": "logs UERANSIM / AMF (NGAP)"
+    },
+    {
+      "name": "slice_type",
+      "dtype": "str",
+      "unit": "-",
+      "description": "eMBB / URLLC / mMTC",
+      "min": null,
+      "max": null,
+      "required": true,
+      "real_5g_origin": "S-NSSAI (sst) de la session PDU"
+    },
+    {
+      "name": "sst",
+      "dtype": "int",
+      "unit": "-",
+      "description": "Slice/Service Type",
+      "min": 1,
+      "max": 3,
+      "required": true,
+      "real_5g_origin": "config UE / SMF"
+    },
+    {
+      "name": "x_m",
+      "dtype": "float",
+      "unit": "m",
+      "description": "Position X de l'UE",
+      "min": -2000,
+      "max": 2000,
+      "required": false,
+      "real_5g_origin": "scénario de mobilité (UERANSIM ne simule pas la position)"
+    },
+    {
+      "name": "y_m",
+      "dtype": "float",
+      "unit": "m",
+      "description": "Position Y de l'UE",
+      "min": -2000,
+      "max": 2000,
+      "required": false,
+      "real_5g_origin": "scénario de mobilité"
+    },
+    {
+      "name": "speed_mps",
+      "dtype": "float",
+      "unit": "m/s",
+      "description": "Vitesse de l'UE",
+      "min": 0,
+      "max": 60,
+      "required": false,
+      "real_5g_origin": "scénario de mobilité"
+    },
+    {
+      "name": "rsrp_dbm",
+      "dtype": "float",
+      "unit": "dBm",
+      "description": "RSRP cellule serveuse",
+      "min": -140,
+      "max": -40,
+      "required": false,
+      "real_5g_origin": "calculé par le Digital Twin (UERANSIM n'a pas de canal radio réel)"
+    },
+    {
+      "name": "sinr_db",
+      "dtype": "float",
+      "unit": "dB",
+      "description": "SINR",
+      "min": -10,
+      "max": 40,
+      "required": false,
+      "real_5g_origin": "Digital Twin"
+    },
+    {
+      "name": "neighbor_gnb_id",
+      "dtype": "str",
+      "unit": "-",
+      "description": "Meilleure cellule voisine",
+      "min": null,
+      "max": null,
+      "required": false,
+      "real_5g_origin": "Digital Twin"
+    },
+    {
+      "name": "neighbor_rsrp_dbm",
+      "dtype": "float",
+      "unit": "dBm",
+      "description": "RSRP meilleure voisine",
+      "min": -140,
+      "max": -40,
+      "required": false,
+      "real_5g_origin": "Digital Twin"
+    },
+    {
+      "name": "latency_ms",
+      "dtype": "float",
+      "unit": "ms",
+      "description": "Latence aller-retour",
+      "min": 0,
+      "max": 5000,
+      "required": true,
+      "real_5g_origin": "ping -I uesimtun0 vers le DN"
+    },
+    {
+      "name": "jitter_ms",
+      "dtype": "float",
+      "unit": "ms",
+      "description": "Gigue",
+      "min": 0,
+      "max": 2000,
+      "required": true,
+      "real_5g_origin": "iperf3 -u (jitter) ou écart-type ping"
+    },
+    {
+      "name": "throughput_mbps",
+      "dtype": "float",
+      "unit": "Mbps",
+      "description": "Débit mesuré",
+      "min": 0,
+      "max": 10000,
+      "required": true,
+      "real_5g_origin": "iperf3 via uesimtun0"
+    },
+    {
+      "name": "demand_mbps",
+      "dtype": "float",
+      "unit": "Mbps",
+      "description": "Débit demandé par l'application",
+      "min": 0,
+      "max": 10000,
+      "required": false,
+      "real_5g_origin": "débit cible iperf3 (-b)"
+    },
+    {
+      "name": "packet_loss_pct",
+      "dtype": "float",
+      "unit": "%",
+      "description": "Pertes paquets",
+      "min": 0,
+      "max": 100,
+      "required": true,
+      "real_5g_origin": "ping / iperf3 -u"
+    },
+    {
+      "name": "cpu_pct",
+      "dtype": "float",
+      "unit": "%",
+      "description": "CPU du cœur (UPF/AMF)",
+      "min": 0,
+      "max": 100,
+      "required": true,
+      "real_5g_origin": "psutil / docker stats sur la VM Open5GS"
+    },
+    {
+      "name": "mem_pct",
+      "dtype": "float",
+      "unit": "%",
+      "description": "Mémoire du cœur",
+      "min": 0,
+      "max": 100,
+      "required": true,
+      "real_5g_origin": "psutil / docker stats"
+    },
+    {
+      "name": "cell_load",
+      "dtype": "float",
+      "unit": "ratio",
+      "description": "Charge de la cellule serveuse (0-1+)",
+      "min": 0,
+      "max": 3,
+      "required": false,
+      "real_5g_origin": "somme des débits UE du gNB / capacité configurée"
+    },
+    {
+      "name": "handover_event",
+      "dtype": "int",
+      "unit": "0/1",
+      "description": "Un handover a eu lieu à cet instant",
+      "min": 0,
+      "max": 1,
+      "required": true,
+      "real_5g_origin": "logs UERANSIM gNB/UE (handover, release, re-registration)"
+    },
+    {
+      "name": "handover_success",
+      "dtype": "int",
+      "unit": "0/1",
+      "description": "Succès du handover (si event=1)",
+      "min": 0,
+      "max": 1,
+      "required": false,
+      "real_5g_origin": "logs AMF (Handover Notify / échec)"
+    },
+    {
+      "name": "target_gnb_id",
+      "dtype": "str",
+      "unit": "-",
+      "description": "gNB cible du handover",
+      "min": null,
+      "max": null,
+      "required": false,
+      "real_5g_origin": "logs UERANSIM"
+    },
+    {
+      "name": "is_anomaly",
+      "dtype": "int",
+      "unit": "0/1",
+      "description": "Label d'anomalie (connu seulement en synthétique/tests contrôlés)",
+      "min": 0,
+      "max": 1,
+      "required": false,
+      "real_5g_origin": "tests contrôlés de l'équipe B (ex: DoS atelier 27)"
+    },
+    {
+      "name": "anomaly_type",
+      "dtype": "str",
+      "unit": "-",
+      "description": "Type d'anomalie injectée",
+      "min": null,
+      "max": null,
+      "required": false,
+      "real_5g_origin": "journal des tests contrôlés"
+    }
+  ]
+}

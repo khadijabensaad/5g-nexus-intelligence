@@ -1,0 +1,81 @@
+{
+  "name": "5G Nexus Lab",
+  "frequency_ghz": 3.5,
+  "core": {
+    "id": "core-5gc",
+    "label": "Open5GS 5GC",
+    "position": [
+      300.0,
+      200.0
+    ],
+    "nfs": [
+      "AMF",
+      "SMF",
+      "UPF",
+      "NRF",
+      "AUSF",
+      "UDM",
+      "PCF",
+      "NSSF"
+    ],
+    "host": "vm-open5gs"
+  },
+  "gnbs": [
+    {
+      "id": "gnb-1",
+      "label": "gNB-1 (UERANSIM)",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "tx_power_dbm": 43.0,
+      "capacity_mbps": 400.0,
+      "host": "vm-ueransim"
+    },
+    {
+      "id": "gnb-2",
+      "label": "gNB-2 (UERANSIM)",
+      "position": [
+        650.0,
+        0.0
+      ],
+      "tx_power_dbm": 43.0,
+      "capacity_mbps": 400.0,
+      "host": "vm-ueransim"
+    },
+    {
+      "id": "gnb-3",
+      "label": "gNB-3 (UERANSIM)",
+      "position": [
+        325.0,
+        560.0
+      ],
+      "tx_power_dbm": 43.0,
+      "capacity_mbps": 400.0,
+      "host": "vm-ueransim"
+    }
+  ],
+  "slices": [
+    {
+      "slice_type": "eMBB",
+      "sst": 1,
+      "sd": "000001"
+    },
+    {
+      "slice_type": "URLLC",
+      "sst": 2,
+      "sd": "000002"
+    },
+    {
+      "slice_type": "mMTC",
+      "sst": 3,
+      "sd": "000003"
+    }
+  ],
+  "area": {
+    "xmin": -250.0,
+    "xmax": 900.0,
+    "ymin": -250.0,
+    "ymax": 800.0
+  }
+}
