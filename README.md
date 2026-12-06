@@ -170,16 +170,28 @@ Sans réseau disponible, la chaîne réelle se teste en rejouant un CSV :
 
 ---
 
-## 6. Blockchain (Atelier 21)
+## 6. Version 3 — laboratoires et intégration
 
-* **Mode `local`** (par défaut) : chaîne de blocs SHA-256 + arbre de Merkle dans SQLite. Fonctionne partout.
-* **Mode `fabric`** : `bash deploy/fabric/setup_fabric.sh` (test-network Fabric 2.5, canal `mychannel`,
-  chaincode `nexusevents`), puis `NEXUS_BLOCKCHAIN_MODE=fabric` dans `backend/.env` et redémarrer le service.
-* Sur la chaîne : identifiant, type, horodatage, source, **empreinte SHA-256**. Le contenu reste hors chaîne.
-* Démonstration : Blockchain Explorer → sélectionner un événement → *Vérifier* (INTÈGRE) → *Démo : falsifier* →
-  *Vérifier* (FALSIFICATION DÉTECTÉE) → *Restaurer*.
+| Page | Atelier | Ce qu'elle prouve | Guide |
+|---|---|---|---|
+| Security Center | 27 | DoS, usurpation, UE non autorisé ; firewall, ACL, anti-usurpation ; IA en 7 catégories ; avant / après ; export nftables | `docs/GUIDE_CYBERSECURITY.md` |
+| Blockchain | 21 | pipeline Événement → SHA-256 → Transaction → Bloc → Vérification ; Fabric 2 organisations ; audit | `docs/GUIDE_BLOCKCHAIN_FABRIC.md` |
+| Architecture 5G | 28 | NF du cœur, plans de contrôle et utilisateur, procédures animées, état réel des NF | `docs/GUIDE_5G_ARCHITECTURE.md` |
+| Integration Lab | 28 | 15 étapes de l'UE à la preuve blockchain, source de chaque étape | — |
+| Déploiement | 9–12 | application vs réseau 5G, conteneurs, Edge vs central | `docs/GUIDE_DOCKER_CLOUD_EDGE.md` |
 
----
+Mode **Débutant / Technique** et **Dictionnaire** des métriques dans la barre du haut.
+
+Audit et preuves : `docs/AUDIT_COMPLET_5G.md`, `docs/MISSING_FEATURES.md`, `docs/ROADMAP_IMPLEMENTATION.md`, `docs/CONFORMITE_28_ATELIERS.md`, `docs/TEST_RESULTS.md`.
+
+Hyperledger Fabric (VM Ubuntu) :
+
+```bash
+bash deploy/fabric/setup_fabric.sh      # Org1 + Org2 + orderer, canal nexuschannel, chaincode nexusevents
+bash deploy/fabric/fabric_proof.sh      # transaction + requêtes, preuves dans docs/proofs/fabric/
+```
+
+Tests : `python tests/test_core.py`, `python tests/test_v3.py`, `node blockchain/chaincode/nexus-events/test/mock_test.js`.
 
 ## 7. Interface (version 2 — thème clair)
 

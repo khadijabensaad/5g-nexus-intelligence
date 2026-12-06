@@ -18,7 +18,7 @@ export function webglAvailable() {
   } catch { return false; }
 }
 
-class SceneBoundary extends Component {
+export class SceneBoundary extends Component {
   constructor(p) { super(p); this.state = { err: null }; }
   static getDerivedStateFromError(err) { return { err }; }
   componentDidCatch(err) { this.props.onError?.(err); }
@@ -186,6 +186,7 @@ function Inspector({ sel, item, scene, snap, onSelect, navigate, onFocus }) {
             item.upf_gateway && ["Passerelle UPF", <span className="mono">{item.upf_gateway}</span>], ["gNodeB connectés", scene.gnbs.length]]} />
           <div><div className="xs muted" style={{ marginBottom: 6 }}>Fonctions réseau</div>
             <div className="row tight">{(item.nfs || []).map((n) => <span key={n} className="tag neutral">{n}</span>)}</div></div>
+          <button className="btn sm" onClick={() => navigate("/architecture")}><Icon name="layers" size={15} />Ouvrir l'architecture interne</button>
         </div>
       </>
     );
@@ -204,6 +205,8 @@ function Inspector({ sel, item, scene, snap, onSelect, navigate, onFocus }) {
           <KV rows={[["Débit servi", `${fmt(item.throughput, 0)} / ${fmt(item.capacity_mbps, 0)} Mbps`], ["Latence moy.", `${fmt(item.avg_latency)} ms`], ["Terminaux", item.n_ue]]} />
           <div className="row tight">{SLICES.map((s) => <SliceTag key={s} slice={s} count={item.slices?.[s] ?? 0} />)}</div>
           <NodeStateControl gnb={item} />
+          <button className="btn sm" onClick={() => navigate(`/architecture?select=${encodeURIComponent(item.id)}&links=n2n3`)}>
+            <Icon name="layers" size={15} />Connexions N2 / N3</button>
           {ues.length > 0 && (
             <div>
               <div className="xs muted" style={{ marginBottom: 4 }}>Terminaux attachés</div>
@@ -249,6 +252,8 @@ function Inspector({ sel, item, scene, snap, onSelect, navigate, onFocus }) {
         {u.injected && <div className="note">Démonstration : anomalie « {u.injected} » injectée dans le simulateur.</div>}
         {u.position_kind === "schematic" && <div className="note">Position schématique : UERANSIM ne fournit pas de localisation.</div>}
         <div className="row tight">
+          <button className="btn sm" onClick={() => navigate(`/architecture?ue=${encodeURIComponent(u.id)}&flow=data`)}>
+            <Icon name="layers" size={15} />Chemin dans l'architecture</button>
           <button className="btn sm" onClick={() => navigate(`/handover?ue=${encodeURIComponent(u.id)}`)}>Historique handover</button>
           {u.alert && <button className="btn sm" onClick={() => navigate(`/anomalies?ue=${encodeURIComponent(u.id)}`)}>Voir l'alerte</button>}
           {onFocus && <button className="btn sm ghost" onClick={() => onFocus(u.pos)}>Centrer</button>}

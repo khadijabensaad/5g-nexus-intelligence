@@ -21,6 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
+from .api.lab_routes import lab_router  # noqa: E402
 from .api.routes import router, ws_router  # noqa: E402
 from .config import settings  # noqa: E402
 from .services.hub import Hub  # noqa: E402
@@ -72,6 +73,7 @@ app = FastAPI(title="5G Nexus Intelligence API", version="1.0.0", lifespan=lifes
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
                    allow_methods=["*"], allow_headers=["*"])
 app.include_router(router)
+app.include_router(lab_router)
 app.include_router(ws_router)
 
 dist = settings.frontend_dist

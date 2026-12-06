@@ -7,16 +7,16 @@ Principe (identique dans les deux modes) :
 
 Modes :
   local  -> chaîne de blocs SHA-256 dans SQLite (fonctionne partout, démonstration / dev) ;
-  fabric -> Hyperledger Fabric (test-network fabric-samples) via le CLI `peer`,
-            chaincode `nexusevents` (blockchain/chaincode/nexus-events). La chaîne locale
-            est conservée comme index pour l'explorateur ; la preuve fait foi sur Fabric.
+  fabric -> la chaîne locale reste l'index de l'explorateur ET les événements importants sont
+            ancrés sur Hyperledger Fabric 2.5 (Org1 + Org2, canal `nexuschannel`, chaincode
+            `nexusevents`) par une file d'attente asynchrone (services/fabric.py).
+            Le mode local n'est PAS une preuve de déploiement Fabric : la page Blockchain
+            distingue les deux.
 """
 from __future__ import annotations
 
 import hashlib
 import json
-import os
-import subprocess
 import uuid
 from datetime import datetime, timezone
 
@@ -44,11 +44,24 @@ def merkle_root(hashes: list[str]) -> str:
     return level[0]
 
 
-class LocalLedger:
-    mode = "local"
+# Événements ancrés sur Fabric (les autres restent dans la chaîne locale : une transaction Fabric
+# coûte ~2 s, on n'y envoie que ce qui doit être opposable : sécurité, alertes, décisions, événements réels).
+ANCHOR_PREFIXES = ("security_", "mitigation_", "firewall_", "real_", "anomaly_alert", "alert_status_change",
+                   "optimization_applied", "config_change", "integration_", "fabric_")
 
-    def __init__(self, db: DB):
+
+class LocalLedger:
+    """Chaîne SHA-256 locale (toujours active). Si `fabric` est fourni, les événements importants
+    sont AUSSI ancrés sur Hyperledger Fabric, de façon asynchrone (jamais dans la boucle temps réel)."""
+
+    def __init__(self, db: DB, fabric=None):
         self.db = db
+        self.fabric = fabric
+        self.mode = "fabric" if fabric else "local"
+
+    @staticmethod
+    def should_anchor(event_type: str) -> bool:
+        return event_type.startswith(ANCHOR_PREFIXES)
 
     # ------------------------------------------------------------- écriture
     def record_batch(self, events: list[dict]) -> list[str]:
@@ -68,19 +81,17 @@ class LocalLedger:
         prev = last["block_hash"] if last else GENESIS
         mr = merkle_root([p[3] for p in prepared])
         bh = sha256(f"{height}|{ts}|{prev}|{mr}")
-        tx_ids = self._anchor(prepared)
         self.db.execute("INSERT INTO ledger_blocks VALUES (?,?,?,?,?,?)", (height, ts, prev, mr, bh, len(prepared)))
         self.db.executemany("INSERT OR REPLACE INTO ledger_events VALUES (?,?,?,?,?,?,?)",
-                            [(p[0], height, p[1]["ts"], p[1]["event_type"], p[1]["source"], p[3], tx_ids.get(p[0], ""))
+                            [(p[0], height, p[1]["ts"], p[1]["event_type"], p[1]["source"], p[3], "")
                              for p in prepared])
         self.db.executemany("INSERT OR REPLACE INTO offchain_events VALUES (?,?,NULL)", [(p[0], p[2]) for p in prepared])
+        if self.fabric:
+            self.fabric.enqueue([p[0] for p in prepared if self.should_anchor(p[1]["event_type"])])
         return [p[0] for p in prepared]
 
     def record(self, event_type: str, payload: dict, source: str = "unknown") -> str:
         return self.record_batch([{"event_type": event_type, "payload": payload, "source": source}])[0]
-
-    def _anchor(self, prepared) -> dict:
-        return {}
 
     # ------------------------------------------------------------- lecture
     def status(self) -> dict:
@@ -88,16 +99,23 @@ class LocalLedger:
         last = self.db.one("SELECT * FROM ledger_blocks ORDER BY height DESC LIMIT 1")
         le = self.db.one("SELECT * FROM ledger_events ORDER BY ts DESC LIMIT 1")
         types = self.db.query("SELECT event_type, COUNT(*) n FROM ledger_events GROUP BY event_type")
-        return {"mode": self.mode, "n_events": n, "n_blocks": (last["height"] + 1) if last else 0,
-                "last_block": last, "last_event": le, "by_type": {t["event_type"]: t["n"] for t in types}}
+        out = {"mode": self.mode, "n_events": n, "n_blocks": (last["height"] + 1) if last else 0,
+               "last_block": last, "last_event": le, "by_type": {t["event_type"]: t["n"] for t in types}}
+        anchors = {r["status"]: r["n"] for r in self.db.query(
+            "SELECT status, COUNT(*) n FROM fabric_anchors GROUP BY status")}
+        out["anchors"] = {"pending": anchors.get("pending", 0), "committed": anchors.get("committed", 0),
+                          "error": anchors.get("error", 0)}
+        out["fabric_enabled"] = bool(self.fabric)
+        return out
 
     def events(self, limit=100, offset=0, event_type: str | None = None):
-        q = "SELECT * FROM ledger_events"
+        q = ("SELECT e.*, a.status AS fabric_status, a.tx_id AS fabric_tx_id FROM ledger_events e "
+             "LEFT JOIN fabric_anchors a ON a.event_id = e.event_id")
         p: list = []
         if event_type:
-            q += " WHERE event_type=?"
-            p.append(event_type)
-        q += " ORDER BY block_height DESC, ts DESC LIMIT ? OFFSET ?"
+            q += " WHERE e.event_type LIKE ?"
+            p.append(event_type.rstrip("*") + "%" if event_type.endswith("*") else event_type)
+        q += " ORDER BY e.block_height DESC, e.ts DESC LIMIT ? OFFSET ?"
         return self.db.query(q, tuple(p + [limit, offset]))
 
     def blocks(self, limit=20):
@@ -111,25 +129,44 @@ class LocalLedger:
         e["offchain_payload"] = json.loads(off["payload"]) if off else None
         e["tampered_demo_active"] = bool(off and off["original_payload"])
         e["block"] = self.db.one("SELECT * FROM ledger_blocks WHERE height=?", (e["block_height"],))
+        e["fabric"] = self.db.one("SELECT * FROM fabric_anchors WHERE event_id=?", (event_id,))
         return e
 
     # ---------------------------------------------------------- vérification
     def verify(self, event_id: str) -> dict:
+        """Vérification en 6 étapes (pipeline pédagogique) :
+        événement -> SHA-256 recalculé -> transaction -> bloc -> comparaison -> verdict."""
         e = self.db.one("SELECT * FROM ledger_events WHERE event_id=?", (event_id,))
         if not e:
             return {"event_id": event_id, "found": False}
         off = self.db.one("SELECT payload FROM offchain_events WHERE event_id=?", (event_id,))
         recomputed = sha256(off["payload"]) if off else None
-        onchain = self._onchain_hash(event_id) or e["payload_hash"]
-        ok = recomputed == onchain
+        local_ok = recomputed == e["payload_hash"]
         blk = self._verify_block(e["block_height"])
-        return {"event_id": event_id, "found": True, "onchain_hash": onchain, "recomputed_hash": recomputed,
-                "integrity_ok": ok, "block_ok": blk["ok"], "block": blk, "mode": self.mode,
-                "verdict": "INTÈGRE" if ok and blk["ok"] else "FALSIFICATION DÉTECTÉE",
+        fab = self.fabric.verify_event(event_id, recomputed) if self.fabric else {"state": "disabled"}
+        if not local_ok or not blk["ok"] or fab["state"] == "mismatch":
+            verdict = "FALSIFICATION DÉTECTÉE"
+        elif fab["state"] == "pending":
+            verdict = "TRANSACTION EN ATTENTE"
+        elif fab["state"] == "unavailable":
+            verdict = "FABRIC INDISPONIBLE"
+        else:
+            verdict = "INTÈGRE"
+        integrity_ok = local_ok and fab["state"] != "mismatch"
+        steps = [
+            {"key": "event", "ok": True, "value": e["event_type"], "detail": e["source"]},
+            {"key": "hash", "ok": recomputed is not None, "value": recomputed},
+            {"key": "tx", "ok": fab["state"] in ("ok", "mismatch") or not self.fabric,
+             "state": fab["state"], "value": fab.get("tx_id") or ("chaîne locale" if not self.fabric else None)},
+            {"key": "block", "ok": blk["ok"], "value": e["block_height"], "fabric_height": fab.get("channel_height")},
+            {"key": "verify", "ok": integrity_ok, "onchain": fab.get("onchain_hash") or e["payload_hash"],
+             "recomputed": recomputed},
+            {"key": "result", "ok": verdict == "INTÈGRE", "value": verdict},
+        ]
+        return {"event_id": event_id, "found": True, "onchain_hash": e["payload_hash"], "recomputed_hash": recomputed,
+                "integrity_ok": integrity_ok, "local_ok": local_ok, "block_ok": blk["ok"], "block": blk,
+                "fabric": fab, "mode": self.mode, "verdict": verdict, "steps": steps,
                 "verified_at": datetime.now(timezone.utc).isoformat()}
-
-    def _onchain_hash(self, event_id) -> str | None:
-        return None
 
     def _verify_block(self, height: int) -> dict:
         b = self.db.one("SELECT * FROM ledger_blocks WHERE height=?", (height,))
@@ -182,70 +219,10 @@ class LocalLedger:
         return {"ok": True, "event_id": event_id}
 
 
-class FabricLedger(LocalLedger):
-    """Ancrage sur Hyperledger Fabric (test-network) via `peer chaincode invoke/query`."""
-    mode = "fabric"
-
-    def __init__(self, db: DB, samples_dir: str, channel: str, chaincode: str):
-        super().__init__(db)
-        self.samples = samples_dir
-        self.channel = channel
-        self.cc = chaincode
-        tn = os.path.join(samples_dir, "test-network")
-        org = os.path.join(tn, "organizations")
-        self.orderer_ca = os.path.join(org, "ordererOrganizations/example.com/tlsca/tlsca.example.com-cert.pem")
-        self.org1_ca = os.path.join(org, "peerOrganizations/org1.example.com/tlsca/tlsca.org1.example.com-cert.pem")
-        self.org2_ca = os.path.join(org, "peerOrganizations/org2.example.com/tlsca/tlsca.org2.example.com-cert.pem")
-        self.env = dict(os.environ)
-        self.env.update({
-            "PATH": os.path.join(samples_dir, "bin") + os.pathsep + os.environ.get("PATH", ""),
-            "FABRIC_CFG_PATH": os.path.join(samples_dir, "config"),
-            "CORE_PEER_TLS_ENABLED": "true", "CORE_PEER_LOCALMSPID": "Org1MSP",
-            "CORE_PEER_TLS_ROOTCERT_FILE": self.org1_ca,
-            "CORE_PEER_MSPCONFIGPATH": os.path.join(org, "peerOrganizations/org1.example.com/users/Admin@org1.example.com/msp"),
-            "CORE_PEER_ADDRESS": "localhost:7051",
-        })
-        self.last_error = ""
-
-    def _peer(self, args: list[str]) -> subprocess.CompletedProcess:
-        return subprocess.run(["peer"] + args, env=self.env, capture_output=True, text=True, timeout=30)
-
-    def _anchor(self, prepared) -> dict:
-        tx = {}
-        for eid, body, _c, h in prepared:
-            args = json.dumps({"function": "RecordEvent",
-                               "Args": [eid, body["event_type"], str(body["ts"]), body["source"], h]})
-            r = self._peer(["chaincode", "invoke", "-o", "localhost:7050", "--ordererTLSHostnameOverride",
-                            "orderer.example.com", "--tls", "--cafile", self.orderer_ca, "-C", self.channel,
-                            "-n", self.cc, "--peerAddresses", "localhost:7051", "--tlsRootCertFiles", self.org1_ca,
-                            "--peerAddresses", "localhost:9051", "--tlsRootCertFiles", self.org2_ca,
-                            "--waitForEvent", "-c", args])
-            if r.returncode == 0:
-                out = r.stderr + r.stdout
-                tx[eid] = out.split("txid [")[1].split("]")[0] if "txid [" in out else "fabric-ok"
-            else:
-                self.last_error = r.stderr[-500:]
-                tx[eid] = "FABRIC_ERROR"
-        return tx
-
-    def _onchain_hash(self, event_id):
-        r = self._peer(["chaincode", "query", "-C", self.channel, "-n", self.cc,
-                        "-c", json.dumps({"function": "GetEvent", "Args": [event_id]})])
-        if r.returncode != 0:
-            self.last_error = r.stderr[-500:]
-            return None
-        try:
-            return json.loads(r.stdout)["payloadHash"]
-        except Exception:
-            return None
-
-    def status(self):
-        s = super().status()
-        s.update({"fabric_channel": self.channel, "fabric_chaincode": self.cc, "fabric_last_error": self.last_error})
-        return s
-
-
 def make_ledger(db: DB, settings) -> LocalLedger:
     if settings.blockchain_mode == "fabric":
-        return FabricLedger(db, settings.fabric_samples_dir, settings.fabric_channel, settings.fabric_chaincode)
+        from .fabric import FabricGateway
+        gw = FabricGateway(db, settings)
+        gw.start()
+        return LocalLedger(db, gw)
     return LocalLedger(db)

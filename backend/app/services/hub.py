@@ -30,7 +30,12 @@ from nexus_core.simulator import NetworkSimulator
 from nexus_core.topology import load_topology
 
 from ..storage.db import DB, dumps
+from .fabric import FabricGateway
 from .ledger import make_ledger
+from .security import SecurityService
+from .architecture import ArchitectureService
+from .infra import InfraService
+from .integration import IntegrationService
 from .models import ModelRegistry
 
 log = logging.getLogger("nexus.hub")
@@ -61,6 +66,9 @@ class Hub:
         self.s = settings
         self.db = DB(settings.db_path)
         self.ledger = make_ledger(self.db, settings)
+        # passerelle Fabric : celle du registre si NEXUS_BLOCKCHAIN_MODE=fabric, sinon une sonde
+        # (état + preuve uniquement, aucun ancrage automatique)
+        self.fabric = self.ledger.fabric or FabricGateway(self.db, settings)
         self.models = ModelRegistry(settings.artifacts_dir, settings.data_dir)
         # topologie de démonstration (simulateur) et topologie du laboratoire réel (Open5GS/UERANSIM)
         self.topology = load_topology(settings.topology_file)
@@ -90,6 +98,11 @@ class Hub:
         self.flag_hist: dict = {}                    # ue_id -> (instant, risque, type) de la dernière alerte
         # topologie visible immédiatement, avant la première mesure
         self.last_snapshot = self._snapshot(None)
+        self.inventory_cache: dict = {}
+        self.security = SecurityService(self)
+        self.architecture = ArchitectureService(self)
+        self.infra = InfraService(self)
+        self.integration = IntegrationService(self)
 
     # ================================================================ sources
     def _new_sim(self):
@@ -136,9 +149,15 @@ class Hub:
     # ---------------------------------------------------------- ingestion réelle
     def ingest_metrics(self, rows: list[dict]) -> dict:
         ok = [r for r in rows if r.get("ue_id")]
+        edge = []
         for r in ok:
             r.setdefault("timestamp", _now().isoformat())
             r["source"] = "real_5g"
+            if r.get("edge_rtt_ms") is not None or r.get("central_rtt_ms") is not None:
+                edge.append((r["timestamp"], r["ue_id"], r.get("edge_rtt_ms"), r.get("central_rtt_ms")))
+        if edge:   # atelier 12 : RTT Edge / central mesurés par le collecteur
+            self.db.executemany("INSERT INTO edge_measures (ts, ue_id, edge_rtt_ms, central_rtt_ms) VALUES (?,?,?,?)",
+                                edge)
         with self.lock:
             self.pending_real.extend(ok)
             self.last_real_rx = _now()
@@ -152,6 +171,8 @@ class Hub:
     def ingest_events(self, events: list[dict]):
         with self.lock:
             self.pending_events.extend(events)
+        for e in events:
+            self.security.ingest_real_event(e)
         ids = self.ledger.record_batch([{"event_type": f"real_{e.get('type', 'event')}", "source": "real_5g",
                                          "payload": e} for e in events])
         return {"accepted": len(events), "ledger_event_ids": ids}
@@ -205,7 +226,7 @@ class Hub:
                 if self.live_cfg.get("auto_anomalies") and self.sim.t > 60 and np.random.random() < 1 / 150:
                     self.inject_anomaly(str(np.random.choice(["ddos_flood", "latency_spike", "packet_loss_burst",
                                                                "signal_drop", "upf_overload"])),
-                                        duration=int(np.random.integers(20, 50)))
+                                        duration=int(np.random.randint(20, 50)))
                 df = pd.DataFrame(self.sim.step())
                 df["timestamp"] = pd.Timestamp(_now())
             else:

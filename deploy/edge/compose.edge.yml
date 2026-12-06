@@ -1,0 +1,12 @@
+# Atelier 12 — service Edge en conteneur (à lancer sur VM2, près du gNB UERANSIM)
+#   docker compose -f deploy/edge/compose.edge.yml up -d
+# Le service central peut être lancé de la même façon sur VM1 avec EDGE_NAME=central.
+services:
+  nexus-edge:
+    image: python:3.10-slim
+    container_name: nexus-edge
+    command: ["python3", "/srv/edge_service.py", "--port", "8090", "--name", "${EDGE_NAME:-edge}"]
+    volumes:
+      - ./edge_service.py:/srv/edge_service.py:ro
+    ports: ["8090:8090"]
+    restart: unless-stopped

@@ -29,12 +29,26 @@
       "/home/ubuntu/ueransim-logs/gnb2.log"
     ],
     "amf": "/var/log/open5gs/amf.log",
-    "smf": "/var/log/open5gs/smf.log"
+    "smf": "/var/log/open5gs/smf.log",
+    "ausf": "/var/log/open5gs/ausf.log",
+    "udr": "/var/log/open5gs/udr.log"
   },
   "core_processes": [
     "open5gs-amfd",
     "open5gs-smfd",
     "open5gs-upfd"
   ],
-  "_comment": "backend_url = IP de la machine qui exécute 5G Nexus (Windows hôte ou VM). Lab : VM1 Open5GS 192.168.163.129, VM2 UERANSIM 192.168.163.128, UE 10.45.0.2, UPF 10.45.0.1"
+  "_comment": "backend_url = IP de la machine qui exécute 5G Nexus (Windows hôte ou VM). Lab : VM1 Open5GS 192.168.163.129, VM2 UERANSIM 192.168.163.128, UE 10.45.0.2, UPF 10.45.0.1",
+  "core_ip": "192.168.163.129",
+  "ran_ip": "192.168.163.128",
+  "open5gs_config_dir": "/etc/open5gs",
+  "gnb_configs": [
+    {
+      "gnb_id": "gnb-1",
+      "path": "~/UERANSIM/config/open5gs-gnb.yaml"
+    }
+  ],
+  "edge_target": "",
+  "central_target": "",
+  "_comment_edge": "Atelier 12 : edge_target = IP du service Edge (deploy/edge/edge_service.py, ex. sur VM2), central_target = IP du service central (ex. VM1 ou hôte Windows). Laisser vide si non déployé."
 }

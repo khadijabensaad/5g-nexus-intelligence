@@ -48,8 +48,14 @@ class Settings:
     # Blockchain : local (chaîne de hash SQLite) | fabric (Hyperledger Fabric via peer CLI)
     blockchain_mode: str = _env("NEXUS_BLOCKCHAIN_MODE", "local")
     fabric_samples_dir: str = _env("FABRIC_SAMPLES_DIR", str(Path.home() / "fabric-samples"))
-    fabric_channel: str = _env("FABRIC_CHANNEL", "mychannel")
+    fabric_channel: str = _env("FABRIC_CHANNEL", "nexuschannel")
     fabric_chaincode: str = _env("FABRIC_CHAINCODE", "nexusevents")
+    # politique déclarée au déploiement (deploy/fabric/setup_fabric.sh) : les deux organisations endossent
+    fabric_policy: str = _env("FABRIC_POLICY", "AND('Org1MSP.peer','Org2MSP.peer')")
+
+    # Atelier 27 : application d'une règle sur le laboratoire réel = script nftables exporté,
+    # jamais appliqué automatiquement par le backend.
+    security_dos_mbps: float = float(_env("NEXUS_SECURITY_DOS_MBPS", "200"))
 
     # API de l'équipe A/B autorisée à appliquer une allocation (vide = simulation uniquement)
     apply_api_url: str = _env("NEXUS_APPLY_API_URL", "")

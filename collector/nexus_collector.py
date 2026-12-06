@@ -11,6 +11,12 @@ Modes :
   all                  : les deux (si tout est sur la même VM)
   replay               : renvoie un CSV déjà enregistré (tester la chaîne sans le réseau)
 
+Inventaire (toutes les 30 s, page « Architecture 5G ») :
+  core : état systemd de chaque NF Open5GS + adresses/ports lus dans /etc/open5gs/<nf>.yaml
+  ue   : adresses du gNB lues dans la configuration UERANSIM + IP de chaque uesimtunX
+Edge (atelier 12) : si `edge_target` et `central_target` sont renseignés, RTT vers les deux
+  (même UE, même instant) -> colonnes edge_rtt_ms / central_rtt_ms.
+
 Exemples :
   python3 nexus_collector.py --config collector_config.json --mode ue
   python3 nexus_collector.py --config collector_config.json --mode core
@@ -41,6 +47,9 @@ PING_RTT = re.compile(r"=\s*([\d.]+)/([\d.]+)/([\d.]+)/([\d.]+)\s*ms")
 PING_LOSS = re.compile(r"([\d.]+)%\s*packet loss")
 IMSI = re.compile(r"imsi-(\d{5,15})", re.I)
 EVENT_PATTERNS = [
+    # Atelier 27 : rejets d'authentification / abonné inconnu (AMF, AUSF, UDM, UDR d'Open5GS)
+    ("security_auth_failure", re.compile(r"Cannot find (IMSI|SUCI|SUPI)|not found in (the )?DB|Registration reject|"
+                                         r"Authentication (failure|reject)|Illegal UE|MAC failure", re.I)),
     ("handover", re.compile(r"handover|hand-over|\bHO\b", re.I)),
     ("registration_success", re.compile(r"(Initial )?Registration is successful|Registration accept", re.I)),
     ("pdu_session_established", re.compile(r"PDU Session establishment is successful|PDU session.*(establish|created)", re.I)),
@@ -161,6 +170,7 @@ def measure_ues(cfg, state: UeState) -> list[dict]:
         r = {"timestamp": now(), "ue_id": u["ue_id"], "imsi": u.get("imsi"), "slice_type": u.get("slice_type"),
              "sst": u.get("sst"), "gnb_id": state.gnb.get(u["ue_id"]), "scenario_id": cfg.get("scenario_id", "real")}
         r.update(ping(iface, u.get("dn_target", cfg.get("dn_target", "8.8.8.8")), cfg.get("ping_count", 5)))
+        r.update(edge_probe(cfg, iface))
         if cfg.get("iperf_server"):
             ip = iperf(iface, cfg["iperf_server"], u.get("target_mbps", 10), cfg.get("iperf_duration_s", 2),
                        u.get("iperf_port", cfg.get("iperf_port", 5201)))
@@ -199,6 +209,119 @@ def core_stats(cfg) -> dict:
     return st
 
 
+# ------------------------------------------------------------------ inventaire (atelier 28)
+OPEN5GS_NFS = ["nrf", "scp", "amf", "smf", "upf", "ausf", "udm", "udr", "pcf", "nssf", "bsf"]
+ADDR = re.compile(r"^\s*-?\s*(address|addr|dev)\s*:\s*([^\s#]+)")
+PORT = re.compile(r"^\s*-?\s*port\s*:\s*(\d+)")
+
+
+def _yaml_endpoints(path: str, nf: str) -> dict:
+    """Lecture minimale (sans PyYAML) du bloc `<nf>:` d'un fichier Open5GS (formats 2.6 et 2.7).
+    Retourne {section: [{"address":..., "port":...}]} pour sbi / ngap / gtpu / pfcp / metrics (côté serveur
+    uniquement) et le sous-réseau des UE. Les valeurs viennent du fichier : rien n'est supposé."""
+    out: dict = {}
+    if not os.path.exists(path):
+        return out
+    block, inside = [], False
+    for raw in open(path, errors="ignore"):
+        line = raw.split("#", 1)[0].rstrip()
+        if not line.strip():
+            continue
+        top = not line[0].isspace()
+        if top:
+            inside = line.strip() == f"{nf}:"
+            continue
+        if inside:
+            block.append(line)
+    if not block:
+        return out
+    base = min(len(l) - len(l.lstrip()) for l in block)
+    section, client, cur = None, False, None
+    for line in block:
+        ind = len(line) - len(line.lstrip())
+        txt = line.strip()
+        if ind == base:
+            section = txt.rstrip(":") if txt.endswith(":") else None
+            client, cur = False, None
+            continue
+        if section is None:
+            continue
+        if txt.rstrip(":") == "client":
+            client = True
+            continue
+        if txt.rstrip(":") == "server":
+            client = False
+            continue
+        if client:
+            continue
+        m = ADDR.match(line)
+        if m and section in ("sbi", "ngap", "gtpu", "pfcp", "metrics"):
+            cur = {"address": m.group(2)}
+            out.setdefault(section, []).append(cur)
+            continue
+        m = PORT.match(line)
+        if m and cur is not None:
+            cur["port"] = int(m.group(1))
+        if section == "session" and "subnet" in txt:
+            out.setdefault("ue_subnet", []).append({"address": txt.split(":", 1)[1].strip()})
+    return out
+
+
+def core_inventory(cfg) -> dict:
+    conf_dir = cfg.get("open5gs_config_dir", "/etc/open5gs")
+    nfs = {}
+    for nf in OPEN5GS_NFS:
+        unit = f"open5gs-{nf}d"
+        try:
+            r = subprocess.run(["systemctl", "is-active", unit], capture_output=True, text=True, timeout=5)
+            state = r.stdout.strip() or "unknown"
+        except (OSError, subprocess.TimeoutExpired):
+            state = "unknown"
+        path = os.path.join(conf_dir, f"{nf}.yaml")
+        nfs[nf] = {"unit": unit, "state": state, "config": path if os.path.exists(path) else None,
+                   "endpoints": _yaml_endpoints(path, nf)}
+    try:
+        mongo = subprocess.run(["systemctl", "is-active", "mongod"], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        mongo = "unknown"
+    return {"host": os.uname().nodename, "role": "core", "ip": cfg.get("core_ip"), "nfs": nfs,
+            "mongodb": mongo, "collected_at": now()}
+
+
+def ran_inventory(cfg) -> dict:
+    gnbs = []
+    for gc in cfg.get("gnb_configs", []):
+        path = os.path.expanduser(gc.get("path", ""))
+        d = {"gnb_id": gc.get("gnb_id"), "config": path if os.path.exists(path) else None}
+        if os.path.exists(path):
+            for line in open(path, errors="ignore"):
+                m = re.match(r"\s*(linkIp|ngapIp|gtpIp|mcc|mnc|tac|nci)\s*:\s*'?([^'#\s]+)", line)
+                if m:
+                    d[m.group(1)] = m.group(2)
+                m = re.match(r"\s*-\s*address\s*:\s*([^\s#]+)", line)
+                if m:
+                    d.setdefault("amf_address", m.group(1))
+        try:
+            d["process"] = bool(subprocess.run(["pgrep", "-f", "nr-gnb"], capture_output=True).stdout.strip())
+        except OSError:
+            d["process"] = None
+        gnbs.append(d)
+    ues = [{"ue_id": u["ue_id"], "imsi": u.get("imsi"), "interface": u["interface"], "ip": iface_ip(u["interface"]),
+            "slice_type": u.get("slice_type"), "sst": u.get("sst"), "gnb_id": u.get("gnb_id")}
+           for u in discover_ues(cfg)]
+    return {"host": os.uname().nodename, "role": "ran", "ip": cfg.get("ran_ip"), "gnbs": gnbs, "ues": ues,
+            "edge": {"target": cfg.get("edge_target"), "central": cfg.get("central_target")}, "collected_at": now()}
+
+
+def edge_probe(cfg, iface: str) -> dict:
+    """Atelier 12 : RTT vers le service Edge et vers le service central, depuis la même interface UE."""
+    out = {}
+    for key, tgt in (("edge_rtt_ms", cfg.get("edge_target")), ("central_rtt_ms", cfg.get("central_target"))):
+        if tgt:
+            out[key] = ping(iface, tgt, cfg.get("ping_count", 5)).get("latency_ms")
+    return out
+
+
 # ------------------------------------------------------------------ suivi des logs
 def follow(path: str, on_line, stop: threading.Event):
     while not stop.is_set() and not os.path.exists(path):
@@ -233,7 +356,7 @@ def parse_line(path, line, imsi2ue) -> dict | None:
 def start_log_followers(cfg, backend: Backend, state: UeState, stop):
     imsi2ue = {str(u.get("imsi", "")): u["ue_id"] for u in cfg.get("ues", []) if u.get("imsi")}
     files = []
-    for k in ("ue", "gnb", "amf", "smf"):
+    for k in ("ue", "gnb", "amf", "smf", "ausf", "udr"):
         v = cfg.get("logs", {}).get(k)
         files += v if isinstance(v, list) else ([v] if v else [])
     buf, lock = [], threading.Lock()
@@ -298,9 +421,16 @@ def main():
     files = start_log_followers(cfg, backend, state, stop)
     print(f"[nexus-collector] mode={a.mode} backend={backend.url} logs suivis={files}")
     interval = float(cfg.get("interval_s", 5))
+    last_inv = 0.0
     try:
         while True:
             t0 = time.time()
+            if t0 - last_inv > 30:
+                last_inv = t0
+                if a.mode in ("core", "all"):
+                    backend.post("/api/ingest/inventory", core_inventory(cfg))
+                if a.mode in ("ue", "all"):
+                    backend.post("/api/ingest/inventory", ran_inventory(cfg))
             if a.mode in ("core", "all"):
                 backend.post("/api/ingest/core", core_stats(cfg))
             if a.mode in ("ue", "all"):
